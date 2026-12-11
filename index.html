@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Операторы электронных денежных средств — справочник</title>
-<meta name="description" content="Перечень Банка России операторов электронных денежных средств. Проверка кредитной организации по регистрационному номеру или названию: наименование, рег. номер КО, дата начала деятельности по переводу ЭДС из официальной выгрузки ЦБ.">
+<meta name="description" content="Перечень Банка России операторов электронных денежных средств. Проверка кредитной организации по регистрационному номеру, названию или дате начала деятельности: наименование, рег. номер КО, дата начала деятельности по переводу ЭДС из официальной выгрузки ЦБ.">
 <link rel="canonical" href="https://prog815.github.io/e-money-operators-registry/">
 <meta property="og:title" content="Операторы электронных денежных средств — справочник">
-<meta property="og:description" content="Проверка оператора электронных денежных средств по данным Банка России: наименование, регистрационный номер КО, дата начала деятельности. Точный поиск по регистрационному номеру показывает совпадение.">
+<meta property="og:description" content="Проверка оператора электронных денежных средств по данным Банка России: наименование, регистрационный номер КО, дата начала деятельности. Точный поиск по регистрационному номеру, названию или дате начала.">
 <meta property="og:url" content="https://prog815.github.io/e-money-operators-registry/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ru_RU">
@@ -29,7 +29,7 @@
   },
   "author": {
     "@type": "Person",
-    "sameAs": [
+    sameAs": [
       "https://m.vk.ru/alekseyenin",
       "https://t.me/AlekseyEnin",
       "https://max.ru/channel_prog815",
@@ -75,7 +75,6 @@
     --warn:#92400e; --warn-bg:#fef3c7; --warn-bd:#fde68a;
     --bad:#991b1b; --bad-bg:#fee2e2; --bad-bd:#fecaca;
     --gray:#475569; --gray-bg:#e2e8f0; --gray-bd:#cbd5e1;
-    /* Специфика ЭДС */
     --emoney:#0ea5e9; --emoney-bg:#e0f2fe; --emoney-bd:#bae6fd;
   }
   @media(prefers-color-scheme:dark){
@@ -287,7 +286,7 @@
 <div class="wrap">
   <header class="hero">
     <h1>Операторы электронных денежных средств</h1>
-    <p class="sub">Перечень Банка России. Проверьте кредитную организацию из договора или реквизитов электронного кошелька: введите регистрационный номер или название — увидите дату начала деятельности по переводу ЭДС. Данные обновляются ежедневно.</p>
+    <p class="sub">Перечень Банка России. Проверьте кредитную организацию из договора или реквизитов электронного кошелька: введите регистрационный номер, название банка или дату начала деятельности — увидите полную карточку. Данные обновляются ежедневно.</p>
   </header>
 
   <noscript>
@@ -299,8 +298,8 @@
   <div class="search-container">
     <div class="searchbar">
       <input id="q" type="text" autocomplete="off" spellcheck="false"
-             placeholder="Введите регистрационный номер (например, 3512-К) или название банка..."
-             title="Точный поиск: цифры и суффиксы (-К, -Р) — регистрационный номер КО, иначе — текстовый поиск по названию.">
+             placeholder="Рег. номер (3512-К), название банка или дата (01.07.2017, 2013)..."
+             title="Точный поиск: цифры + суффикс (-К/-Р) — рег. номер КО; ДД.ММ.ГГГГ / ГГГГ — дата начала деятельности; иначе — текстовый поиск по названию.">
     </div>
   </div>
 
@@ -360,6 +359,7 @@
     <p class="disc">
       Справочный перечень кредитных организаций, уведомивших Банк России о начале осуществления перевода электронных денежных средств.<br><br>
       Главный сценарий — проверка регистрационного номера КО из договора или реквизитов сервиса. Идентификатором организации является регистрационный номер (цифры + опциональный суффикс -К для НКО или -Р для РНКО) — справочник копирует его одним кликом.<br><br>
+      Поиск поддерживает три режима: точный по регистрационному номеру, текстовый по названию и фильтр по дате начала деятельности (полная дата ДД.ММ.ГГГГ или только год ГГГГ).<br><br>
       В выгрузке есть только наименование, регистрационный номер и дата начала деятельности. Сайты, домены, email и телефоны Банк России в этом перечне не публикует.<br><br>
       Это перечень действующих операторов. Отсутствие организации в этом снимке не означает нарушение или исключение: перечень формируется по уведомлениям кредитных организаций, и организация может не осуществлять перевод электронных денежных средств.<br><br>
       Данные обновляются ежедневно.
@@ -452,18 +452,39 @@
     };
   }
 
+  // ─── Распознавание режимов поиска ───
   function parseQuery(q){
     var rawTokens = String(q == null ? '' : q).trim().split(/\s+/).filter(Boolean);
     return rawTokens.map(function(raw){
       var t = String(raw || '').trim();
-      // Рег. номер: цифры + опциональный суффикс -К / -Р
-      if(/^(\d+)(-[КР])?$/.test(t.toUpperCase())) return { reg: t.toUpperCase() };
-      return { text: normName(t) };
+
+      // Режим 1: регистрационный номер (цифры + опциональный суффикс -К / -Р)
+      if(/^(\d+)(-[КР])?$/i.test(t)) return { mode: 'reg', value: t.toUpperCase() };
+
+      // Режим 2: полная дата ДД.ММ.ГГГГ
+      if(/^\d{2}\.\d{2}\.\d{4}$/.test(t)) return { mode: 'date_full', value: t };
+
+      // Режим 3: сокращённая дата ДД.ММ.ГГ (год 2 цифры → интерпретируем как 20XX если XX<=26, иначе 19XX)
+      if(/^\d{2}\.\d{2}\.\d{2}$/.test(t)){
+        var parts = t.split('.');
+        var yy = parseInt(parts[2], 10);
+        var century = yy <= 26 ? '20' : '19';
+        return { mode: 'date_full', value: parts[0] + '.' + parts[1] + '.' + century + parts[2] };
+      }
+
+      // Режим 4: только год (4 цифры, разумный диапазон 2000–2030)
+      if(/^\d{4}$/.test(t)){
+        var yr = parseInt(t, 10);
+        if(yr >= 2000 && yr <= 2030) return { mode: 'year', value: t };
+      }
+
+      // Режим 5: текстовый
+      return { mode: 'text', value: normName(t) };
     });
   }
 
   function isPureId(parsed){
-    return parsed.length === 1 && parsed[0].reg;
+    return parsed.length === 1 && parsed[0].mode === 'reg';
   }
 
   // Haystack: ID, reg_num, name, start_date
@@ -476,11 +497,20 @@
     var blob = r.blob || recordBlob(r);
     for(var i=0; i<parsed.length; i++){
       var p = parsed[i];
-      if(p.reg){
-        // Exact match by normalized reg number (case insensitive for suffixes)
-        if(r.regNum.toUpperCase() !== p.reg) return false;
-      } else {
-        if(blob.indexOf(p.text) === -1) return false;
+      switch(p.mode){
+        case 'reg':
+          if(r.regNum.toUpperCase() !== p.value) return false;
+          break;
+        case 'date_full':
+          if(r.startDate !== p.value) return false;
+          break;
+        case 'year':
+          // Сравниваем последние 4 символа даты (год)
+          if(r.startDate.slice(-4) !== p.value) return false;
+          break;
+        case 'text':
+          if(blob.indexOf(p.value) === -1) return false;
+          break;
       }
     }
     return true;
@@ -539,7 +569,8 @@
     var extra = [];
     for(var i=0; i<currentParsed.length; i++){
       var p = currentParsed[i];
-      if(p.reg) extra.push(p.reg);
+      if(p.mode === 'reg') extra.push(p.value);
+      else if(p.mode === 'date_full' || p.mode === 'year') extra.push(p.value);
     }
     return raw.concat(extra).filter(Boolean);
   }
@@ -641,12 +672,19 @@
 
     if(currentPureId){
       var p0 = currentParsed[0];
-      if(p0.reg){
-        msg += '<br>Запрос «' + esc(p0.reg) + '» похож на регистрационный номер КО.';
+      if(p0.mode === 'reg'){
+        msg += '<br>Запрос «' + esc(p0.value) + '» похож на регистрационный номер КО.';
         msg += '<br>Возможно, организация не уведомляла Банк России о начале перевода электронных денежных средств или указан другой номер.';
       }
     } else {
-      msg += '<br>Попробуйте изменить запрос: регистрационный номер или название банка.';
+      // Проверяем, был ли запрос по дате
+      var hasDateMode = currentParsed.some(function(p){ return p.mode === 'date_full' || p.mode === 'year'; });
+      if(hasDateMode){
+        msg += '<br>Ни один оператор в перечне не начал деятельность в эту дату.';
+        msg += '<br>Попробуйте другую дату или измените запрос на название банка.';
+      } else {
+        msg += '<br>Попробуйте изменить запрос: регистрационный номер, название банка или дату начала деятельности.';
+      }
     }
 
     return '<div class="noresult">' + msg + '</div>';
