@@ -29,7 +29,7 @@
   },
   "author": {
     "@type": "Person",
-    sameAs": [
+    "sameAs": [
       "https://m.vk.ru/alekseyenin",
       "https://t.me/AlekseyEnin",
       "https://max.ru/channel_prog815",
@@ -453,30 +453,36 @@
   }
 
   // ─── Распознавание режимов поиска ───
+  // ВАЖНО: год проверяется ДО регистрационного номера, иначе 4-значный год
+  // ('2025') перехватывался регуляркой рег. номера и режим года не работал.
+  // Год признаётся только если значение НЕ совпадает с существующим рег. номером.
   function parseQuery(q){
     var rawTokens = String(q == null ? '' : q).trim().split(/\s+/).filter(Boolean);
     return rawTokens.map(function(raw){
       var t = String(raw || '').trim();
 
-      // Режим 1: регистрационный номер (цифры + опциональный суффикс -К / -Р)
-      if(/^(\d+)(-[КР])?$/i.test(t)) return { mode: 'reg', value: t.toUpperCase() };
-
-      // Режим 2: полная дата ДД.ММ.ГГГГ
+      // Режим 1: полная дата ДД.ММ.ГГГГ
       if(/^\d{2}\.\d{2}\.\d{4}$/.test(t)) return { mode: 'date_full', value: t };
 
-      // Режим 3: сокращённая дата ДД.ММ.ГГ (год 2 цифры → интерпретируем как 20XX если XX<=26, иначе 19XX)
+      // Режим 2: сокращённая дата ДД.ММ.ГГ (2-значный год → 20XX если XX<=30, иначе 19XX)
       if(/^\d{2}\.\d{2}\.\d{2}$/.test(t)){
         var parts = t.split('.');
         var yy = parseInt(parts[2], 10);
-        var century = yy <= 26 ? '20' : '19';
+        var century = yy <= 30 ? '20' : '19';
         return { mode: 'date_full', value: parts[0] + '.' + parts[1] + '.' + century + parts[2] };
       }
 
-      // Режим 4: только год (4 цифры, разумный диапазон 2000–2030)
+      // Режим 3: только год (4 цифры в разумном диапазоне), если это НЕ рег. номер
       if(/^\d{4}$/.test(t)){
         var yr = parseInt(t, 10);
-        if(yr >= 2000 && yr <= 2030) return { mode: 'year', value: t };
+        if(yr >= 1990 && yr <= 2030){
+          var existsAsReg = DATA.some(function(r){ return r.regNum === t; });
+          if(!existsAsReg) return { mode: 'year', value: t };
+        }
       }
+
+      // Режим 4: регистрационный номер (цифры + опциональный суффикс -К / -Р)
+      if(/^(\d+)(-[КР])?$/i.test(t)) return { mode: 'reg', value: t.toUpperCase() };
 
       // Режим 5: текстовый
       return { mode: 'text', value: normName(t) };
@@ -505,7 +511,6 @@
           if(r.startDate !== p.value) return false;
           break;
         case 'year':
-          // Сравниваем последние 4 символа даты (год)
           if(r.startDate.slice(-4) !== p.value) return false;
           break;
         case 'text':
@@ -677,7 +682,6 @@
         msg += '<br>Возможно, организация не уведомляла Банк России о начале перевода электронных денежных средств или указан другой номер.';
       }
     } else {
-      // Проверяем, был ли запрос по дате
       var hasDateMode = currentParsed.some(function(p){ return p.mode === 'date_full' || p.mode === 'year'; });
       if(hasDateMode){
         msg += '<br>Ни один оператор в перечне не начал деятельность в эту дату.';
