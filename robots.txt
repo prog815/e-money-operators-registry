@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /data/
+
+Sitemap: https://prog815.github.io/e-money-operators-registry/sitemap.xml
+Host: prog815.github.io
